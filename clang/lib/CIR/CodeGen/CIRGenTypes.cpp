@@ -784,6 +784,10 @@ CIRGenTypes::clangCallConvToCIRCallConv(clang::CallingConv cc) {
     if (cgm.getTriple().isSPIROrSPIRV())
       return cir::CallingConv::SpirFunction;
     return cir::CallingConv::C;
+  case CC_X86RegCall:
+    if (cgm.getTriple().getArch() == llvm::Triple::x86)
+      break;
+    return cir::CallingConv::X86_RegCall;
   case CC_Win64:
     return cir::CallingConv::Win64;
   case CC_X86_64SysV:

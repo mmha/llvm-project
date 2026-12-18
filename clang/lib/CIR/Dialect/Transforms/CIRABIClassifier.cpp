@@ -922,6 +922,8 @@ llvm::CallingConv::ID cir::convertCallingConv(cir::CallingConv cc) {
     return llvm::CallingConv::X86_VectorCall;
   case cir::CallingConv::AMDGPUKernel:
     return llvm::CallingConv::AMDGPU_KERNEL;
+  case cir::CallingConv::X86_RegCall:
+    return llvm::CallingConv::X86_RegCall;
   case cir::CallingConv::AArch64VectorCall:
     return llvm::CallingConv::AArch64_VectorCall;
   }

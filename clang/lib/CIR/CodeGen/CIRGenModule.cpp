@@ -3049,7 +3049,10 @@ static std::string getMangledNameImpl(CIRGenModule &cgm, GlobalDecl gd,
     const auto *fd = dyn_cast<FunctionDecl>(nd);
     if (fd &&
         fd->getType()->castAs<FunctionType>()->getCallConv() == CC_X86RegCall) {
-      cgm.errorNYI(nd->getSourceRange(), "getMangledName: X86RegCall");
+      if (cgm.getLangOpts().RegCall4)
+        out << "__regcall4__" << ii->getName();
+      else
+        out << "__regcall3__" << ii->getName();
     } else if (fd && fd->hasAttr<CUDAGlobalAttr>() &&
                gd.getKernelReferenceKind() == KernelReferenceKind::Stub) {
       out << "__device_stub__" << ii->getName();
@@ -4357,6 +4360,9 @@ void CIRGenModule::release() {
           builder.getI64IntegerAttr(getCodeGenOpts().LargeDataThreshold));
     }
   }
+
+  if (getLangOpts().RegCall4)
+    cir::setUnitAttr(getModule(), cir::UnitAttrKind::ModuleRegCallV4);
 
   if (!recordLayoutEntries.empty())
     getModule()->setAttr(

@@ -65,6 +65,12 @@ module attributes {cir.triple = "x86_64-unknown-linux-gnu"} {
     cir.return
   }
 
+  // MLIR: llvm.func x86_regcallcc @x86_regcall_func()
+  // LLVM: define x86_regcallcc void @x86_regcall_func()
+  cir.func @x86_regcall_func() cc(x86_regcall) {
+    cir.return
+  }
+
   // MLIR: llvm.func preserve_mostcc @preserve_most_func()
   // LLVM: define preserve_mostcc void @preserve_most_func()
   cir.func @preserve_most_func() cc(preserve_most) {

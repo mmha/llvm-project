@@ -66,6 +66,30 @@ static bool isWin64DirectScalar(mlir::Type ty) {
   return mlir::isa<cir::SingleType, cir::DoubleType, cir::PointerType>(ty);
 }
 
+static bool isSysVRegCallScalar(mlir::Type ty) {
+  return mlir::isa<cir::BoolType>(ty) || isWin64DirectScalar(ty);
+}
+
+static bool canClassifyRegCallAsSysVC(mlir::Type retCIR, mlir::TypeRange inputs,
+                                      llvm::abi::RequiredArgs required) {
+  if (required.allowsOptionalArgs())
+    return false;
+  if (!mlir::isa<cir::VoidType>(retCIR) && !isSysVRegCallScalar(retCIR))
+    return false;
+  unsigned intArgCount = 0;
+  for (mlir::Type ty : inputs) {
+    if (!isSysVRegCallScalar(ty))
+      return false;
+    if (!mlir::isa<cir::SingleType, cir::DoubleType>(ty)) {
+      if (intArgCount >= 6 &&
+          (mlir::isa<cir::BoolType>(ty) || isNarrowPromotableInt(ty)))
+        return false;
+      ++intArgCount;
+    }
+  }
+  return true;
+}
+
 static FunctionClassification
 buildDirectClassification(mlir::Type retCIR, mlir::TypeRange inputs) {
   FunctionClassification fc;
@@ -167,6 +191,15 @@ mlir::FailureOr<FunctionClassification> X86_64ABIClassifier::classifySignature(
     }
     return CIRABIClassifierCommon::classifySignature(
         retCIR, inputs, required, targetInfo, llvm::CallingConv::C, emitError);
+  case llvm::CallingConv::X86_RegCall:
+    if ((!isDarwin || !isNarrowPromotableInt(retCIR)) &&
+        canClassifyRegCallAsSysVC(retCIR, inputs, required))
+      return CIRABIClassifierCommon::classifySignature(
+          retCIR, inputs, required, targetInfo, llvm::CallingConv::C,
+          emitError);
+    emitError() << "calling convention not yet implemented for this signature "
+                   "in X86_64 CallConvLowering";
+    return mlir::failure();
   case llvm::CallingConv::Win64:
     if (!required.allowsOptionalArgs() &&
         (mlir::isa<cir::VoidType>(retCIR) || isWin64DirectScalar(retCIR)) &&
