@@ -3560,7 +3560,13 @@ void CIRGenModule::setCIRFunctionAttributes(GlobalDecl globalDecl,
   if (!retAttrs.empty())
     mlir::function_interface_impl::setResultAttrs(func, 0, retAttrs);
 
-  // TODO(cir): Check X86_VectorCall incompatibility wiht WinARM64EC
+  if (callingConv == cir::CallingConv::X86_VectorCall &&
+      getTarget().getTriple().isWindowsArm64EC()) {
+    SourceLocation loc;
+    if (const Decl *d = globalDecl.getDecl())
+      loc = d->getLocation();
+    error(loc, "__vectorcall calling convention is not currently supported");
+  }
 
   func.setCallingConv(callingConv);
 }
@@ -4516,6 +4522,10 @@ void CIRGenModule::emitAliasDefinition(GlobalDecl gd) {
       getMLIRVisibilityFromCIRLinkage(linkage);
 
   alias.setAliasee(aa->getAliasee());
+  if (isFunction)
+    mlir::cast<cir::FuncOp>(alias.getOperation())
+        .setCallingConv(
+            getTypes().arrangeGlobalDeclaration(gd).getCallingConvention());
   alias.setLinkage(linkage);
   mlir::SymbolTable::setSymbolVisibility(alias, visibility);
   assert(!cir::MissingFeatures::opGlobalThreadLocal());
@@ -4543,6 +4553,7 @@ cir::FuncOp CIRGenModule::emitAliasForGlobal(StringRef mangledName,
       createCIRFunction(getLoc(aliasGD.getDecl()->getSourceRange()),
                         mangledName, fnType, aliasFD);
   alias.setAliasee(aliasee.getName());
+  alias.setCallingConv(fnInfo.getCallingConvention());
   alias.setLinkage(linkage);
   // Declarations cannot have public MLIR visibility, just mark them private
   // but this really should have no meaning since CIR should not be using
